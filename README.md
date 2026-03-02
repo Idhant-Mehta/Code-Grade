@@ -1,230 +1,159 @@
-# C Programming Assignment Platform
+# CodeGrade - AI-Powered Coding Quiz Platform
 
-A web-based platform for C programming evaluation with AI integration, featuring role-based access for teachers and students.
+A modern web-based platform for creating, managing, and taking coding quizzes with AI-powered question generation. Built with React, Node.js/Express, and Supabase.
 
 ## Features
 
-### Teacher Panel
-- 🤖 AI-powered assignment generation (GPT integration)
-- 📊 Dashboard with analytics and statistics
-- 👥 Student submission monitoring
-- 📝 Manual assignment creation
-- 🔍 Real-time submission tracking
+### For Teachers
+- Create coding quizzes with multiple question types (MCQ, Output-based, Code Tracing, Error Finding)
+- AI-powered question generation using Google Gemini
+- Support for Python, C++, C, Java, and JavaScript
+- Customizable grading rules (A, A-, B-, C, E)
+- View student results and export to Excel
+- Dashboard with quiz management
 
-### Student Panel
-- 📚 Browse available assignments
-- 💻 Monaco code editor for C programming
-- 🐳 Secure Docker-based code execution
-- ✅ Real-time test case validation
-- 🎯 AI-powered feedback on submissions
-- 📈 Submission history and progress tracking
+### For Students
+- Browse and take available quizzes
+- Timed quiz attempts with auto-submit
+- Real-time progress tracking
+- Performance analytics with charts
+- View scores, grades, and history
 
-### Technical Features
-- 🔐 JWT-based authentication
-- 🏗️ RESTful API design
-- 🐳 Docker containerization
-- 🎨 Modern React frontend with Tailwind CSS
-- 🤖 OpenAI GPT integration
-- 🔒 Secure code execution sandbox
+### Technical
+- Google OAuth authentication (Supabase Auth)
+- Role-based access control (teacher/student)
+- Express.js backend with Supabase database
+- React + TypeScript frontend with Vite
+- Tailwind CSS with glassmorphism design
+- Dark mode support
+- Rate limiting and security headers (Helmet)
 
 ## Prerequisites
 
-- Docker and Docker Compose installed
-- OpenAI API key (optional, for AI features)
+- Node.js 18+
+- A Supabase project (free tier works)
+- Google Gemini API key (optional, for AI question generation)
 
-## Quick Start
+## Setup
 
-### 1. Clone or Navigate to Project Directory
+### 1. Clone and Install
+
 ```bash
-cd "C:\Users\Idhant\Desktop\New folder (4)"
-```
-
-### 2. Configure Environment Variables
-Edit `backend/.env` file:
-```env
-DATABASE_URL=postgresql://user:password@db:5432/c_programming_platform
-SECRET_KEY=your-secret-key-here-change-in-production-12345
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=1440
-OPENAI_API_KEY=your-openai-api-key-here
-DOCKER_HOST=unix:///var/run/docker.sock
-```
-
-**Important:** Replace `your-openai-api-key-here` with your actual OpenAI API key for AI features.
-
-### 3. Build and Run with Docker Compose
-```bash
-docker-compose up --build
-```
-
-This will:
-- Build the backend (FastAPI) container
-- Build the frontend (React) container  
-- Start PostgreSQL database
-- Set up networking between services
-
-### 4. Access the Application
-
-- **Frontend:** http://localhost:3000
-- **Backend API:** http://localhost:8000
-- **API Documentation:** http://localhost:8000/docs
-
-## Default Demo Accounts
-
-For testing purposes, you can create accounts through the registration page or use these demo credentials once you've set up the database:
-
-- **Teacher:** 
-  - Username: `teacher`
-  - Password: `password`
-  
-- **Student:**
-  - Username: `student` 
-  - Password: `password`
-
-## Manual Setup (Alternative)
-
-If you prefer to run services individually:
-
-### Backend Setup
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-### Frontend Setup
-```bash
-cd frontend
+cd CodeGrade
 npm install
-npm start
 ```
 
-### Database Setup
+### 2. Configure Environment
+
+Copy the example env file and fill in your values:
+
 ```bash
-# Start PostgreSQL (if not using Docker)
-docker run --name postgres-db -e POSTGRES_USER=user -e POSTGRES_PASSWORD=password -e POSTGRES_DB=c_programming_platform -p 5432:5432 -d postgres:15
+cp .env.example .env
 ```
+
+Required variables:
+- `VITE_SUPABASE_URL` - Your Supabase project URL
+- `VITE_SUPABASE_ANON_KEY` - Your Supabase anon/public key
+- `SUPABASE_SERVICE_ROLE_KEY` - Your Supabase service role key (server only)
+
+Optional:
+- `GEMINI_API_KEY` - Google Gemini API key for AI question generation
+
+### 3. Set Up Database
+
+Run the SQL schema in your Supabase SQL editor:
+
+```bash
+# Copy contents of database/schema.sql into Supabase SQL Editor and run
+```
+
+### 4. Configure Google OAuth
+
+1. Go to Supabase Dashboard -> Authentication -> Providers -> Google
+2. Enable Google provider and configure with your Google Cloud credentials
+3. Set the redirect URL to your app's `/auth/callback` route
+
+### 5. Run Development Server
+
+```bash
+npm run dev
+```
+
+This starts both the frontend (port 5173) and backend (port 3000) concurrently.
 
 ## Project Structure
 
 ```
-c-programming-platform/
-├── backend/
-│   ├── app/
-│   │   ├── apis/          # API routes (auth, teacher, student)
-│   │   ├── core/          # Configuration and security
-│   │   ├── db/            # Database models and schemas
-│   │   └── services/      # AI service and code execution
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── .env
-├── frontend/
-│   ├── src/
-│   │   ├── components/    # Reusable UI components
-│   │   ├── contexts/      # React context (Auth)
-│   │   ├── pages/         # Main application pages
-│   │   └── services/      # API integration
-│   ├── Dockerfile
-│   └── package.json
-└── docker-compose.yml
+CodeGrade/
+├── server/
+│   └── index.js          # Express backend (API routes, auth, Supabase)
+├── src/
+│   ├── components/
+│   │   ├── layout/       # Navbar, Layout
+│   │   └── ui/           # GlassCard, Button, Input, Modal, Badge, ProgressBar
+│   ├── pages/
+│   │   ├── auth/         # Login, OAuth callback
+│   │   ├── dashboard/    # Teacher & Student dashboards
+│   │   ├── quiz/         # Quiz list, Quiz attempt
+│   │   ├── teacher/      # Create quiz
+│   │   └── analytics/    # Performance analytics
+│   ├── stores/           # Zustand state management
+│   ├── lib/              # Supabase client, API helpers, AI service
+│   └── types/            # TypeScript type definitions
+├── database/
+│   └── schema.sql        # Supabase database schema
+├── .env.example          # Environment variable template
+├── package.json
+├── vite.config.ts
+└── tailwind.config.js
 ```
-
-## Usage Guide
-
-### For Teachers
-1. Register as a teacher on the registration page
-2. Login to access the teacher dashboard
-3. Click "Generate AI Assignment" to create problems automatically
-4. Monitor student submissions and progress
-5. View detailed analytics and feedback
-
-### For Students  
-1. Register as a student on the registration page
-2. Login to access available assignments
-3. Select an assignment and choose a problem
-4. Write C code in the Monaco editor
-5. Submit and receive instant feedback
-6. View your submission history and AI-generated feedback
 
 ## API Endpoints
 
-### Authentication
-- `POST /api/auth/register` - Register new user
-- `POST /api/auth/login-json` - Login user
-- `GET /api/auth/me` - Get current user info
+### Quizzes
+- `GET /api/quizzes` - List all quizzes (with optional language/status filters)
+- `GET /api/quizzes/:id` - Get quiz with questions
+- `POST /api/quizzes` - Create a new quiz (teacher)
+- `DELETE /api/quizzes/:id` - Delete a quiz (teacher)
 
-### Teacher Endpoints
-- `GET /api/teacher/dashboard` - Get dashboard stats
-- `POST /api/teacher/assignments/generate` - Generate AI assignment
-- `GET /api/teacher/assignments` - List assignments
-- `GET /api/teacher/assignments/{id}` - Get specific assignment
+### Quiz Attempts
+- `POST /api/attempts/start` - Start a quiz attempt
+- `POST /api/attempts/:id/submit` - Submit quiz answers
 
-### Student Endpoints
-- `GET /api/student/dashboard` - Get dashboard stats  
-- `GET /api/student/assignments` - List available assignments
-- `GET /api/student/problems/{id}` - Get problem details
-- `POST /api/student/submissions` - Submit code
-- `GET /api/student/submissions` - Get submission history
+### Results
+- `GET /api/results/quiz/:quizId` - Get results for a quiz
+- `GET /api/results/student/:studentId` - Get student's results
+- `GET /api/export/quiz/:quizId` - Export results to Excel
 
-## Troubleshooting
+### AI
+- `POST /api/ai/generate` - Generate questions with Gemini AI
 
-### Common Issues
+### Users
+- `GET /api/users/:id` - Get user profile
+- `PATCH /api/users/:id` - Update user profile
 
-1. **Docker Build Fails**
-   - Ensure Docker is running
-   - Check system resources (RAM, disk space)
-   - Try: `docker-compose down && docker-compose up --build`
+## Deployment
 
-2. **Database Connection Error**
-   - Verify PostgreSQL container is running: `docker ps`
-   - Check DATABASE_URL in .env file
-   - Wait for database to fully initialize
-
-3. **Frontend Not Loading**
-   - Check if backend is running on port 8000
-   - Verify REACT_APP_API_URL in frontend environment
-   - Clear browser cache
-
-4. **Code Execution Fails**
-   - Ensure Docker daemon is accessible to backend container
-   - Check if gcc image is available: `docker images | grep gcc`
-   - Verify DOCKER_HOST environment variable
-
-5. **AI Features Not Working**
-   - Verify OpenAI API key is set correctly in .env
-   - Check API key permissions and credits
-   - Review backend logs for API errors
-
-### Development Mode
-
-For development with hot reload:
-
+### Vercel (Frontend + Serverless)
 ```bash
-# Backend with auto-reload
-cd backend
-uvicorn app.main:app --reload
+npm run build
+# Deploy via Vercel CLI or GitHub integration
+```
 
-# Frontend with development server  
-cd frontend
+### Traditional Server
+```bash
+npm run build
 npm start
 ```
 
 ## Security Notes
 
-- Change default SECRET_KEY in production
-- Use environment-specific configuration
-- Implement proper API rate limiting
-- Secure Docker daemon access
-- Use HTTPS in production
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+- Never commit `.env` or `.env.production` files
+- Rotate your Supabase service role key if exposed
+- The Gemini API key should be server-side only
+- CORS is configured for the frontend URL in production
+- Rate limiting is enabled (100 requests per 15 min per IP)
 
 ## License
 
-This project is for educational purposes. Please ensure you have proper licensing for OpenAI API usage.
+This project is for educational purposes.

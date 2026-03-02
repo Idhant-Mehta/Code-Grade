@@ -65,6 +65,7 @@ function App() {
           <Route path="/quizzes" element={<QuizList />} />
           <Route path="/quiz/:id" element={<QuizAttempt />} />
           <Route path="/analytics" element={<Analytics />} />
+          <Route path="/results" element={<Analytics />} />
 
           {/* Teacher Only Routes */}
           <Route

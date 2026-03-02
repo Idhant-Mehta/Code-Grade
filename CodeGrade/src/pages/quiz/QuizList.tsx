@@ -1,61 +1,23 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Filter, Clock, BookOpen, Play } from 'lucide-react';
+import { Search, Filter, Clock, BookOpen, Play, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { GlassCard, Input, Badge, Button } from '@/components/ui';
 import type { ProgrammingLanguage } from '@/types';
+import { getApiUrl } from '@/lib/api';
 
-// Mock quizzes data
-const mockQuizzes = [
-  {
-    id: '1',
-    title: 'Python Fundamentals',
-    description: 'Test your knowledge of Python basics including variables, loops, and functions.',
-    language: 'python' as ProgrammingLanguage,
-    duration: 30,
-    totalQuestions: 20,
-    difficulty: 'easy',
-    startTime: '2026-01-20T10:00:00',
-    endTime: '2026-01-20T18:00:00',
-    isAvailable: true,
-  },
-  {
-    id: '2',
-    title: 'C++ Data Structures',
-    description: 'Advanced data structures in C++ including trees, graphs, and hash tables.',
-    language: 'cpp' as ProgrammingLanguage,
-    duration: 45,
-    totalQuestions: 25,
-    difficulty: 'hard',
-    startTime: '2026-01-22T14:00:00',
-    endTime: '2026-01-22T20:00:00',
-    isAvailable: true,
-  },
-  {
-    id: '3',
-    title: 'JavaScript ES6+',
-    description: 'Modern JavaScript features including arrow functions, promises, and modules.',
-    language: 'javascript' as ProgrammingLanguage,
-    duration: 35,
-    totalQuestions: 22,
-    difficulty: 'medium',
-    startTime: '2026-01-18T09:00:00',
-    endTime: '2026-01-18T23:59:00',
-    isAvailable: true,
-  },
-  {
-    id: '4',
-    title: 'Java Object-Oriented Programming',
-    description: 'OOP concepts in Java including inheritance, polymorphism, and interfaces.',
-    language: 'java' as ProgrammingLanguage,
-    duration: 40,
-    totalQuestions: 20,
-    difficulty: 'medium',
-    startTime: '2026-01-15T10:00:00',
-    endTime: '2026-01-15T18:00:00',
-    isAvailable: false,
-  },
-];
+interface QuizItem {
+  id: string;
+  title: string;
+  description: string;
+  language: ProgrammingLanguage;
+  duration: number;
+  totalQuestions: number;
+  difficulty: string;
+  startTime: string;
+  endTime: string;
+  isAvailable: boolean;
+}
 
 const languageColors: Record<ProgrammingLanguage, string> = {
   python: 'bg-yellow-100 text-yellow-700',
@@ -65,7 +27,7 @@ const languageColors: Record<ProgrammingLanguage, string> = {
   javascript: 'bg-amber-100 text-amber-700',
 };
 
-const difficultyColors = {
+const difficultyColors: Record<string, string> = {
   easy: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300',
   medium: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300',
   hard: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
@@ -87,8 +49,44 @@ const item = {
 export function QuizList() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
+  const [quizzes, setQuizzes] = useState<QuizItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const filteredQuizzes = mockQuizzes.filter((quiz) => {
+  useEffect(() => {
+    const fetchQuizzes = async () => {
+      setIsLoading(true);
+      try {
+        const response = await fetch(getApiUrl('/api/quizzes'));
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success && data.data) {
+            const now = new Date();
+            const transformed: QuizItem[] = data.data.map((q: Record<string, unknown>) => ({
+              id: q.id,
+              title: q.title,
+              description: q.description || '',
+              language: q.language as ProgrammingLanguage,
+              duration: q.duration,
+              totalQuestions: q.total_questions || 0,
+              difficulty: 'medium',
+              startTime: q.start_time,
+              endTime: q.end_time,
+              isAvailable: new Date(q.start_time as string) <= now && new Date(q.end_time as string) >= now,
+            }));
+            setQuizzes(transformed);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch quizzes:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchQuizzes();
+  }, []);
+
+  const filteredQuizzes = quizzes.filter((quiz) => {
     const matchesSearch = quiz.title.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesLanguage = selectedLanguage === 'all' || quiz.language === selectedLanguage;
     return matchesSearch && matchesLanguage;
@@ -138,74 +136,87 @@ export function QuizList() {
         </GlassCard>
       </motion.div>
 
+      {/* Loading State */}
+      {isLoading && (
+        <motion.div variants={item} className="flex justify-center py-12">
+          <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
+        </motion.div>
+      )}
+
       {/* Quiz Grid */}
-      <motion.div variants={item} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {filteredQuizzes.map((quiz) => (
-          <motion.div
-            key={quiz.id}
-            whileHover={{ scale: 1.02 }}
-            transition={{ duration: 0.2 }}
-          >
-            <GlassCard className="p-6 h-full">
-              <div className="flex flex-col h-full">
-                {/* Header */}
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center space-x-2">
-                    <span className={`px-3 py-1 rounded-full text-sm font-medium ${languageColors[quiz.language]}`}>
-                      {quiz.language.toUpperCase()}
+      {!isLoading && (
+        <motion.div variants={item} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {filteredQuizzes.map((quiz) => (
+            <motion.div
+              key={quiz.id}
+              whileHover={{ scale: 1.02 }}
+              transition={{ duration: 0.2 }}
+            >
+              <GlassCard className="p-6 h-full">
+                <div className="flex flex-col h-full">
+                  {/* Header */}
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center space-x-2">
+                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${languageColors[quiz.language] || 'bg-gray-100 text-gray-700'}`}>
+                        {quiz.language.toUpperCase()}
+                      </span>
+                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${difficultyColors[quiz.difficulty] || difficultyColors.medium}`}>
+                        {quiz.difficulty}
+                      </span>
+                    </div>
+                    {quiz.isAvailable ? (
+                      <Badge variant="success">Available</Badge>
+                    ) : (
+                      <Badge variant="default">Closed</Badge>
+                    )}
+                  </div>
+
+                  {/* Content */}
+                  <h3 className="text-xl font-semibold text-surface-900 dark:text-white mb-2">{quiz.title}</h3>
+                  <p className="text-surface-600 dark:text-surface-400 mb-4 flex-1">{quiz.description}</p>
+
+                  {/* Stats */}
+                  <div className="flex items-center space-x-6 text-sm text-surface-500 dark:text-surface-400 mb-4">
+                    <span className="flex items-center">
+                      <Clock className="w-4 h-4 mr-1" />
+                      {quiz.duration} min
                     </span>
-                    <span className={`px-3 py-1 rounded-full text-sm font-medium ${difficultyColors[quiz.difficulty as keyof typeof difficultyColors]}`}>
-                      {quiz.difficulty}
+                    <span className="flex items-center">
+                      <BookOpen className="w-4 h-4 mr-1" />
+                      {quiz.totalQuestions} questions
                     </span>
                   </div>
+
+                  {/* Action */}
                   {quiz.isAvailable ? (
-                    <Badge variant="success">Available</Badge>
+                    <Link to={`/quiz/${quiz.id}`}>
+                      <Button className="w-full flex items-center justify-center">
+                        <Play className="w-5 h-5 mr-2" />
+                        Start Quiz
+                      </Button>
+                    </Link>
                   ) : (
-                    <Badge variant="default">Closed</Badge>
+                    <Button variant="secondary" disabled className="w-full">
+                      Quiz Closed
+                    </Button>
                   )}
                 </div>
+              </GlassCard>
+            </motion.div>
+          ))}
+        </motion.div>
+      )}
 
-                {/* Content */}
-                <h3 className="text-xl font-semibold text-surface-900 dark:text-white mb-2">{quiz.title}</h3>
-                <p className="text-surface-600 dark:text-surface-400 mb-4 flex-1">{quiz.description}</p>
-
-                {/* Stats */}
-                <div className="flex items-center space-x-6 text-sm text-surface-500 dark:text-surface-400 mb-4">
-                  <span className="flex items-center">
-                    <Clock className="w-4 h-4 mr-1" />
-                    {quiz.duration} min
-                  </span>
-                  <span className="flex items-center">
-                    <BookOpen className="w-4 h-4 mr-1" />
-                    {quiz.totalQuestions} questions
-                  </span>
-                </div>
-
-                {/* Action */}
-                {quiz.isAvailable ? (
-                  <Link to={`/quiz/${quiz.id}`}>
-                    <Button className="w-full flex items-center justify-center">
-                      <Play className="w-5 h-5 mr-2" />
-                      Start Quiz
-                    </Button>
-                  </Link>
-                ) : (
-                  <Button variant="secondary" disabled className="w-full">
-                    Quiz Closed
-                  </Button>
-                )}
-              </div>
-            </GlassCard>
-          </motion.div>
-        ))}
-      </motion.div>
-
-      {filteredQuizzes.length === 0 && (
+      {!isLoading && filteredQuizzes.length === 0 && (
         <motion.div variants={item}>
           <GlassCard className="p-12 text-center">
             <BookOpen className="w-16 h-16 text-surface-300 dark:text-surface-600 mx-auto mb-4" />
             <h3 className="text-xl font-semibold text-surface-900 dark:text-white mb-2">No quizzes found</h3>
-            <p className="text-surface-600 dark:text-surface-400">Try adjusting your search or filter criteria</p>
+            <p className="text-surface-600 dark:text-surface-400">
+              {quizzes.length === 0
+                ? 'No quizzes have been created yet. Check back later!'
+                : 'Try adjusting your search or filter criteria'}
+            </p>
           </GlassCard>
         </motion.div>
       )}

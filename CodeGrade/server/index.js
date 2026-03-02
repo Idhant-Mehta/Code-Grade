@@ -655,18 +655,31 @@ app.get('/api/users/:id', requireSupabase, async (req, res) => {
 });
 
 // Update user profile
-app.patch('/api/users/:id', async (req, res) => {
+app.patch('/api/users/:id', requireSupabase, async (req, res) => {
   try {
     const { id } = req.params;
     const updates = req.body;
-    
+
+    // Only allow safe fields to be updated
+    const allowedFields = ['full_name', 'roll_number', 'avatar_url'];
+    const safeUpdates = {};
+    for (const key of allowedFields) {
+      if (updates[key] !== undefined) {
+        safeUpdates[key] = updates[key];
+      }
+    }
+
+    if (Object.keys(safeUpdates).length === 0) {
+      return res.status(400).json({ success: false, error: 'No valid fields to update' });
+    }
+
     const { data, error } = await supabase
       .from('users')
-      .update(updates)
+      .update(safeUpdates)
       .eq('id', id)
       .select()
       .single();
-    
+
     if (error) throw error;
     res.json({ success: true, data });
   } catch (error) {

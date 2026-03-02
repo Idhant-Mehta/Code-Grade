@@ -1,105 +1,107 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { Clock, ChevronLeft, ChevronRight, Flag, AlertTriangle } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Clock, ChevronLeft, ChevronRight, Flag, AlertTriangle, Loader2 } from 'lucide-react';
 import { GlassCard, Button, Modal } from '@/components/ui';
-import { useQuizStore } from '@/stores';
+import { useAuthStore } from '@/stores';
+import { getApiUrl } from '@/lib/api';
 import toast from 'react-hot-toast';
 
-// Mock questions for demo
-const mockQuestions = [
-  {
-    id: 'q1',
-    type: 'mcq',
-    questionText: 'What is the output of the following Python code?',
-    codeSnippet: `def func(x, y=[]):
-    y.append(x)
-    return y
+interface QuizQuestion {
+  id: string;
+  type: string;
+  question_text: string;
+  code_snippet: string;
+  options: { id?: string; text: string; isCorrect: boolean }[];
+  points: number;
+  order: number;
+}
 
-print(func(1))
-print(func(2))`,
-    options: [
-      { id: 'a', text: '[1] and [2]', isCorrect: false },
-      { id: 'b', text: '[1] and [1, 2]', isCorrect: true },
-      { id: 'c', text: '[1, 2] and [1, 2]', isCorrect: false },
-      { id: 'd', text: 'Error', isCorrect: false },
-    ],
-    points: 5,
-  },
-  {
-    id: 'q2',
-    type: 'output',
-    questionText: 'What will be printed by this code?',
-    codeSnippet: `x = [1, 2, 3, 4, 5]
-print(x[1:4:2])`,
-    options: [
-      { id: 'a', text: '[1, 3]', isCorrect: false },
-      { id: 'b', text: '[2, 4]', isCorrect: true },
-      { id: 'c', text: '[2, 3, 4]', isCorrect: false },
-      { id: 'd', text: '[1, 2, 3]', isCorrect: false },
-    ],
-    points: 5,
-  },
-  {
-    id: 'q3',
-    type: 'error',
-    questionText: 'Find the error in this code:',
-    codeSnippet: `def calculate_average(numbers):
-    total = sum(numbers)
-    count = len(numbers)
-    return total / count
-
-result = calculate_average([])
-print(result)`,
-    options: [
-      { id: 'a', text: 'SyntaxError', isCorrect: false },
-      { id: 'b', text: 'ZeroDivisionError', isCorrect: true },
-      { id: 'c', text: 'TypeError', isCorrect: false },
-      { id: 'd', text: 'No error', isCorrect: false },
-    ],
-    points: 5,
-  },
-  {
-    id: 'q4',
-    type: 'trace',
-    questionText: 'Trace through this recursive function. What is the final output?',
-    codeSnippet: `def mystery(n):
-    if n <= 1:
-        return n
-    return mystery(n-1) + mystery(n-2)
-
-print(mystery(6))`,
-    options: [
-      { id: 'a', text: '5', isCorrect: false },
-      { id: 'b', text: '8', isCorrect: true },
-      { id: 'c', text: '13', isCorrect: false },
-      { id: 'd', text: '21', isCorrect: false },
-    ],
-    points: 10,
-  },
-];
+interface QuizData {
+  id: string;
+  title: string;
+  duration: number;
+  questions: QuizQuestion[];
+}
 
 export function QuizAttempt() {
   const navigate = useNavigate();
-  const { isSubmitting } = useQuizStore();
+  const { id: quizId } = useParams<{ id: string }>();
+  const { user } = useAuthStore();
 
+  const [quiz, setQuiz] = useState<QuizData | null>(null);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [isLoadingQuiz, setIsLoadingQuiz] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
   const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [, setShowTimeWarning] = useState(false);
+  const [timer, setTimer] = useState(0);
 
-  // Initialize timer (30 minutes)
-  const [timer, setTimer] = useState(30 * 60);
+  // Fetch quiz data and start attempt
+  useEffect(() => {
+    const initQuiz = async () => {
+      if (!quizId || !user) return;
+      setIsLoadingQuiz(true);
+      try {
+        // Fetch quiz with questions
+        const quizRes = await fetch(getApiUrl(`/api/quizzes/${quizId}`));
+        const quizData = await quizRes.json();
 
-  const currentQuestion = mockQuestions[currentQuestionIndex];
-  const totalQuestions = mockQuestions.length;
+        if (!quizRes.ok || !quizData.success) {
+          throw new Error(quizData.error || 'Failed to load quiz');
+        }
+
+        const sortedQuestions = (quizData.data.questions || []).sort(
+          (a: QuizQuestion, b: QuizQuestion) => a.order - b.order
+        );
+
+        setQuiz({
+          id: quizData.data.id,
+          title: quizData.data.title,
+          duration: quizData.data.duration,
+          questions: sortedQuestions,
+        });
+        setTimer(quizData.data.duration * 60);
+
+        // Start attempt
+        const attemptRes = await fetch(getApiUrl('/api/attempts/start'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quizId, studentId: user.id }),
+        });
+        const attemptData = await attemptRes.json();
+
+        if (!attemptRes.ok || !attemptData.success) {
+          toast.error(attemptData.error || 'Failed to start quiz');
+          navigate('/quizzes');
+          return;
+        }
+
+        setAttemptId(attemptData.data.id);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Failed to load quiz');
+        navigate('/quizzes');
+      } finally {
+        setIsLoadingQuiz(false);
+      }
+    };
+
+    initQuiz();
+  }, [quizId, user, navigate]);
+
+  const questions = quiz?.questions || [];
+  const currentQuestion = questions[currentQuestionIndex];
+  const totalQuestions = questions.length;
   const answeredCount = Object.keys(selectedAnswers).length;
 
   // Timer countdown
   useEffect(() => {
+    if (!quiz || isLoadingQuiz) return;
+
     const handleAutoSubmit = () => {
       toast.error('Time is up! Quiz auto-submitted.');
-      navigate('/quizzes');
+      handleSubmitInternal();
     };
 
     const interval = setInterval(() => {
@@ -110,7 +112,6 @@ export function QuizAttempt() {
           return 0;
         }
         if (prev === 60) {
-          setShowTimeWarning(true);
           toast.error('Only 1 minute remaining!');
         }
         return prev - 1;
@@ -118,12 +119,13 @@ export function QuizAttempt() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [navigate]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quiz, isLoadingQuiz]);
 
-  const handleSelectAnswer = (questionId: string, optionId: string) => {
+  const handleSelectAnswer = (questionId: string, optionIndex: number) => {
     setSelectedAnswers((prev) => ({
       ...prev,
-      [questionId]: optionId,
+      [questionId]: String(optionIndex),
     }));
   };
 
@@ -139,21 +141,46 @@ export function QuizAttempt() {
     }
   };
 
-  const handleSubmit = async () => {
-    setShowSubmitModal(false);
+  const handleSubmitInternal = async () => {
+    if (!attemptId) {
+      toast.error('No active quiz attempt');
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      // Calculate score
-      let correct = 0;
-      mockQuestions.forEach((q) => {
-        const selectedOption = q.options.find((o) => o.id === selectedAnswers[q.id]);
-        if (selectedOption?.isCorrect) correct++;
+      const answers = questions.map((q) => ({
+        questionId: q.id,
+        selectedAnswer: selectedAnswers[q.id] || null,
+        timeSpent: 0,
+      }));
+
+      const response = await fetch(getApiUrl(`/api/attempts/${attemptId}/submit`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers }),
       });
 
-      toast.success(`Quiz submitted! Score: ${correct}/${totalQuestions}`);
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to submit quiz');
+      }
+
+      toast.success(
+        `Quiz submitted! Score: ${data.data.correctCount}/${data.data.totalQuestions} (${data.data.percentage}%) - Grade: ${data.data.grade}`
+      );
       navigate('/quizzes');
     } catch (error) {
-      toast.error('Failed to submit quiz');
+      toast.error(error instanceof Error ? error.message : 'Failed to submit quiz');
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = async () => {
+    setShowSubmitModal(false);
+    await handleSubmitInternal();
   };
 
   const formatTime = (seconds: number) => {
@@ -162,13 +189,38 @@ export function QuizAttempt() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  // Loading state
+  if (isLoadingQuiz) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 via-white to-primary-50 dark:from-surface-950 dark:via-surface-900 dark:to-surface-950">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-12 h-12 text-primary-500 animate-spin mx-auto" />
+          <p className="text-surface-600 dark:text-surface-400">Loading quiz...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!quiz || questions.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 via-white to-primary-50 dark:from-surface-950 dark:via-surface-900 dark:to-surface-950">
+        <GlassCard className="p-8 text-center max-w-md">
+          <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto mb-4" />
+          <h2 className="text-xl font-semibold text-surface-900 dark:text-white mb-2">Quiz Not Found</h2>
+          <p className="text-surface-600 dark:text-surface-400 mb-4">This quiz has no questions or could not be loaded.</p>
+          <Button onClick={() => navigate('/quizzes')}>Back to Quizzes</Button>
+        </GlassCard>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-primary-50 dark:from-surface-950 dark:via-surface-900 dark:to-surface-950">
       {/* Fixed Header */}
       <div className="fixed top-0 left-0 right-0 z-50 bg-white/80 dark:bg-surface-900/80 backdrop-blur-xl border-b border-gray-200/50 dark:border-surface-700/50">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
           <div>
-            <h1 className="font-semibold text-surface-900 dark:text-white">Python Fundamentals</h1>
+            <h1 className="font-semibold text-surface-900 dark:text-white">{quiz.title}</h1>
             <p className="text-sm text-surface-500 dark:text-surface-400">
               Question {currentQuestionIndex + 1} of {totalQuestions}
             </p>
@@ -210,73 +262,76 @@ export function QuizAttempt() {
       <div className="pt-24 pb-32 px-4">
         <div className="max-w-4xl mx-auto">
           <AnimatePresence mode="wait">
-            <motion.div
-              key={currentQuestion.id}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-            >
-              <GlassCard className="p-8">
-                {/* Question */}
-                <div className="mb-6">
-                  <span className="inline-block px-3 py-1 bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 rounded-full text-sm font-medium mb-4">
-                    {currentQuestion.type.toUpperCase()} - {currentQuestion.points} points
-                  </span>
-                  <h2 className="text-xl font-semibold text-surface-900 dark:text-white mb-4">
-                    {currentQuestion.questionText}
-                  </h2>
+            {currentQuestion && (
+              <motion.div
+                key={currentQuestion.id}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.3 }}
+              >
+                <GlassCard className="p-8">
+                  {/* Question */}
+                  <div className="mb-6">
+                    <span className="inline-block px-3 py-1 bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 rounded-full text-sm font-medium mb-4">
+                      {currentQuestion.type.toUpperCase()} - {currentQuestion.points} points
+                    </span>
+                    <h2 className="text-xl font-semibold text-surface-900 dark:text-white mb-4">
+                      {currentQuestion.question_text}
+                    </h2>
 
-                  {/* Code Snippet */}
-                  {currentQuestion.codeSnippet && (
-                    <div className="bg-gray-900 rounded-xl p-4 overflow-x-auto mb-6">
-                      <pre className="text-sm text-gray-100 font-mono">
-                        <code>{currentQuestion.codeSnippet}</code>
-                      </pre>
-                    </div>
-                  )}
-                </div>
+                    {/* Code Snippet */}
+                    {currentQuestion.code_snippet && (
+                      <div className="bg-gray-900 rounded-xl p-4 overflow-x-auto mb-6">
+                        <pre className="text-sm text-gray-100 font-mono">
+                          <code>{currentQuestion.code_snippet}</code>
+                        </pre>
+                      </div>
+                    )}
+                  </div>
 
-                {/* Options */}
-                <div className="space-y-3">
-                  {currentQuestion.options.map((option) => {
-                    const isSelected = selectedAnswers[currentQuestion.id] === option.id;
-                    return (
-                      <motion.button
-                        key={option.id}
-                        onClick={() => handleSelectAnswer(currentQuestion.id, option.id)}
-                        className={`w-full p-4 rounded-xl text-left transition-all duration-200 ${
-                          isSelected
-                            ? 'bg-primary-100 dark:bg-primary-900/40 border-2 border-primary-500 text-primary-900 dark:text-primary-100'
-                            : 'bg-white/50 dark:bg-surface-800/50 border-2 border-gray-100 dark:border-surface-700 hover:border-gray-200 dark:hover:border-surface-600 hover:bg-white dark:hover:bg-surface-800'
-                        }`}
-                        whileHover={{ scale: 1.01 }}
-                        whileTap={{ scale: 0.99 }}
-                      >
-                        <div className="flex items-center space-x-4">
-                          <span
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center font-semibold ${
-                              isSelected
-                                ? 'bg-primary-500 text-white'
-                                : 'bg-gray-100 dark:bg-surface-700 text-gray-600 dark:text-surface-300'
-                            }`}
-                          >
-                            {option.id.toUpperCase()}
-                          </span>
-                          <span className="font-medium text-surface-900 dark:text-white">{option.text}</span>
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              </GlassCard>
-            </motion.div>
+                  {/* Options */}
+                  <div className="space-y-3">
+                    {currentQuestion.options.map((option, idx) => {
+                      const optionId = String(idx);
+                      const isSelected = selectedAnswers[currentQuestion.id] === optionId;
+                      return (
+                        <motion.button
+                          key={idx}
+                          onClick={() => handleSelectAnswer(currentQuestion.id, idx)}
+                          className={`w-full p-4 rounded-xl text-left transition-all duration-200 ${
+                            isSelected
+                              ? 'bg-primary-100 dark:bg-primary-900/40 border-2 border-primary-500 text-primary-900 dark:text-primary-100'
+                              : 'bg-white/50 dark:bg-surface-800/50 border-2 border-gray-100 dark:border-surface-700 hover:border-gray-200 dark:hover:border-surface-600 hover:bg-white dark:hover:bg-surface-800'
+                          }`}
+                          whileHover={{ scale: 1.01 }}
+                          whileTap={{ scale: 0.99 }}
+                        >
+                          <div className="flex items-center space-x-4">
+                            <span
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center font-semibold ${
+                                isSelected
+                                  ? 'bg-primary-500 text-white'
+                                  : 'bg-gray-100 dark:bg-surface-700 text-gray-600 dark:text-surface-300'
+                              }`}
+                            >
+                              {String.fromCharCode(65 + idx)}
+                            </span>
+                            <span className="font-medium text-surface-900 dark:text-white">{option.text}</span>
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </GlassCard>
+              </motion.div>
+            )}
           </AnimatePresence>
 
           {/* Question Navigator */}
           <GlassCard className="mt-6 p-4">
             <div className="flex flex-wrap gap-2 justify-center">
-              {mockQuestions.map((q, index) => {
+              {questions.map((q, index) => {
                 const isAnswered = selectedAnswers[q.id];
                 const isCurrent = index === currentQuestionIndex;
                 return (

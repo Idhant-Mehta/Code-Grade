@@ -18,6 +18,7 @@ import {
 import { GlassCard, Button, Input, Modal } from '@/components/ui';
 import type { ProgrammingLanguage, QuestionType, DifficultyLevel, GradingRules } from '@/types';
 import { generateQuestionsWithAI } from '@/lib/aiService';
+import { getApiUrl } from '@/lib/api';
 import toast from 'react-hot-toast';
 
 interface QuestionForm {
@@ -220,11 +221,45 @@ export function CreateQuiz() {
     }
 
     try {
-      // API call would go here
+      const startTime = quizDetails.startDate && quizDetails.startTime
+        ? new Date(`${quizDetails.startDate}T${quizDetails.startTime}`).toISOString()
+        : new Date().toISOString();
+      const endTime = quizDetails.endDate && quizDetails.endTime
+        ? new Date(`${quizDetails.endDate}T${quizDetails.endTime}`).toISOString()
+        : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      const response = await fetch(getApiUrl('/api/quizzes'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: quizDetails.title,
+          description: quizDetails.description,
+          language: quizDetails.language,
+          duration: quizDetails.duration,
+          startTime,
+          endTime,
+          gradingRules,
+          questions: questions.map((q) => ({
+            type: q.type,
+            difficulty: q.difficulty,
+            questionText: q.questionText,
+            codeSnippet: q.codeSnippet,
+            options: q.options,
+            points: q.points,
+          })),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to create quiz');
+      }
+
       toast.success('Quiz created successfully!');
       navigate('/quizzes');
     } catch (error) {
-      toast.error('Failed to create quiz');
+      toast.error(error instanceof Error ? error.message : 'Failed to create quiz');
     }
   };
 
@@ -785,7 +820,7 @@ export function CreateQuiz() {
             </Button>
             <Button
               onClick={handleGenerateWithAI}
-              disabled={isGenerating || !aiConfig.apiKey || !aiConfig.topic}
+              disabled={isGenerating || !aiConfig.topic}
               className="min-w-[160px]"
             >
               {isGenerating ? (

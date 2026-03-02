@@ -4,7 +4,6 @@ import {
   Home,
   BookOpen,
   BarChart3,
-  Settings,
   LogOut,
   Menu,
   X,
@@ -182,14 +181,6 @@ export function Navbar() {
               );
             })}
             <hr className="my-2 border-surface-200 dark:border-surface-700" />
-            <Link
-              to="/settings"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="flex items-center space-x-3 px-4 py-3 rounded-xl text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800"
-            >
-              <Settings className="w-5 h-5" />
-              <span className="font-medium">Settings</span>
-            </Link>
             <button
               onClick={handleLogout}
               className="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
