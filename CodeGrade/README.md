@@ -47,7 +47,8 @@
 
 1. **Clone the repository**
    ```bash
-   cd CodeGrade
+   git clone https://github.com/Idhant-Mehta/Code-Grade.git
+   cd Code-Grade/CodeGrade
    ```
 
 2. **Install dependencies**
