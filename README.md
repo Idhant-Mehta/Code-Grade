@@ -39,7 +39,8 @@ A modern web-based platform for creating, managing, and taking coding quizzes wi
 ### 1. Clone and Install
 
 ```bash
-cd CodeGrade
+git clone https://github.com/Idhant-Mehta/Code-Grade.git
+cd Code-Grade/CodeGrade
 npm install
 ```
 
@@ -63,9 +64,7 @@ Optional:
 
 Run the SQL schema in your Supabase SQL editor:
 
-```bash
-# Copy contents of database/schema.sql into Supabase SQL Editor and run
-```
+[Open the schema](CodeGrade/database/schema.sql) and copy its contents into the editor.
 
 ### 4. Configure Google OAuth
 
